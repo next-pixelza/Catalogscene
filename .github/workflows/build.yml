@@ -8,6 +8,18 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - name: Put files in their folders
+        shell: bash
+        run: |
+          if [ ! -d app/static ]; then
+            mkdir -p app/static app/rules installer deploy mobile
+            mv main.py __init__.py app/
+            mv index.html manifest.webmanifest sw.js icon-192.png icon-512.png app/static/
+            mv amazon.json bobshop.json ebay.json makro.json shopify.json takealot.json woocommerce.json app/rules/
+            mv marketforge.iss installer/
+            mv deploy.sh deploy/
+            mv package.json capacitor.config.json mobile/
+          fi
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install -r requirements-desktop.txt
