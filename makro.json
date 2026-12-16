@@ -1,0 +1,19 @@
+{
+ "marketplace": "makro",
+ "verified": false,
+ "note": "Starter template for Makro Marketplace. Limits are unknown until filled from official documentation.",
+ "required": [
+  "name",
+  "brand",
+  "barcode"
+ ],
+ "banned": [],
+ "export_columns": [
+  "sku",
+  "title",
+  "brand",
+  "barcode",
+  "description",
+  "box"
+ ]
+}

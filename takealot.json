@@ -1,0 +1,56 @@
+{
+ "marketplace": "takealot",
+ "verified": true,
+ "note": "Checked against Takealot Catalogue Product Information Rules & Requirements v1.47 (May 2025). Category attributes and loadsheet columns still come from the official Global Loadsheet. Re-check the source page for newer versions.",
+ "title_max": 75,
+ "subtitle_max": 110,
+ "description_min": 200,
+ "description_max": null,
+ "min_images": 1,
+ "required": [
+  "name",
+  "brand",
+  "barcode"
+ ],
+ "banned": [
+  "miracle",
+  "guaranteed",
+  "100% safe",
+  "no side effects",
+  "world's best",
+  "cure",
+  "replica",
+  "% off",
+  "save up to",
+  "free shipping",
+  "covid",
+  "corona"
+ ],
+ "export_columns": [
+  "sku",
+  "title",
+  "subtitle",
+  "brand",
+  "barcode",
+  "description",
+  "box"
+ ],
+ "verified_on": "2026-12-15",
+ "source": "https://help.takealot.com/hc/en-us/articles/25985928059548-Catalogue-Product-Information-Rules-Requirements",
+ "barcode_max": 20,
+ "ascii_only": true,
+ "no_contact": true,
+ "no_html": true,
+ "image": {
+  "formats": [
+   "JPEG",
+   "PNG"
+  ],
+  "min_px": 600,
+  "max_px": 5000,
+  "max_mb": 10,
+  "fill_min": 0.85,
+  "fill_max": 0.95
+ },
+ "format_hint": "Key selling features: a short intro, then the heading 'Features:' with dash bullets, then 'Specifications:' with dash bullets (fragments, no ending punctuation, numerals). Title: capitalise each word, no abbreviations except units, formula Brand + Product name + Model + Variant/Colour/Capacity + Unit size/Quantity."
+}
