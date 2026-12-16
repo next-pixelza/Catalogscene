@@ -1,0 +1,15 @@
+services:
+  app:
+    build: .
+    restart: always
+    environment:
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
+      APP_URL: https://${DOMAIN:?set DOMAIN in .env}
+    volumes: [ "mf-data:/data" ]
+  caddy:   # automatic HTTPS (needed for phone install)
+    image: caddy:2
+    restart: always
+    ports: [ "80:80", "443:443" ]
+    command: caddy reverse-proxy --from ${DOMAIN} --to app:8000
+    volumes: [ "caddy-data:/data" ]
+volumes: { mf-data: {}, caddy-data: {} }

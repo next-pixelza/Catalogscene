@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+sqlalchemy
+itsdangerous
+httpx
+pillow
+anthropic
+python-multipart
+openpyxl
+pypdf
+pyinstaller

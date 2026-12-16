@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+sqlalchemy
+psycopg2-binary
+itsdangerous
+httpx
+pillow
+anthropic
+python-multipart
+openpyxl
+pypdf
