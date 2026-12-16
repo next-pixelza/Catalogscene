@@ -1,0 +1,97 @@
+<!doctype html><html lang="en"><head><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#1f2937"><link rel="apple-touch-icon" href="/icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MarketForge</title>
+<style>
+:root{--ink:#11302a;--soft:#5f736d;--line:#d9e1de;--bg:#f2f5f4;--acc:#e0a200;--bad:#b3261e;--ok:#1b7a4b}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 "Trebuchet MS",system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+h1,h2{font-family:Georgia,serif;margin:0 0 10px}
+header{display:flex;align-items:center;gap:14px;padding:12px 22px;background:var(--ink);color:#fff}
+header b{font:700 20px Georgia,serif;margin-right:auto}header span{opacity:.8}
+main{max-width:1100px;margin:auto;padding:22px;display:grid;grid-template-columns:280px 1fr;gap:22px}
+@media(max-width:800px){main{grid-template-columns:1fr}}
+.box{background:#fff;border:1px solid var(--line);border-radius:8px;padding:16px}
+input,textarea,select{width:100%;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:6px;margin:4px 0 10px;background:#fff;color:inherit}
+button{font:inherit;font-weight:600;padding:8px 14px;border-radius:6px;border:1px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer}
+button.p{background:var(--ink);color:#fff}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc)}
+button:disabled{opacity:.5;cursor:wait}
+.item{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.tag{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:1px 9px;color:var(--soft)}.tag.approved{color:var(--ok);border-color:var(--ok)}
+.imgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:10px 0}
+.imgs figure{margin:0;font-size:12px;color:var(--soft)}.imgs img{width:100%;aspect-ratio:1;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:6px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.ok{color:var(--ok)}.no{color:var(--bad)}
+#msg{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:8px;display:none;max-width:90%}
+#auth{max-width:360px;margin:70px auto}
+</style></head><body>
+<header><b>MarketForge</b><span id="who"></span><button id="bl" hidden>Billing</button><button id="adm" hidden>Admin</button><button id="out" hidden>Log out</button></header>
+<div id="auth" class="box"><h2>Sign in</h2><input id="em" type="email" placeholder="Email" autocomplete="email"><input id="pw" type="password" placeholder="Password (8+ characters)" autocomplete="current-password">
+<div class="row"><button class="p" id="li">Log in</button><button id="rg">Create account</button><button id="fp">Forgot password</button></div></div>
+<main id="app" hidden>
+<aside><div class="box"><h2>New product</h2><form id="nf"><input name="name" placeholder="Product name" required><input name="brand" placeholder="Brand"><input name="sku" placeholder="SKU"><input name="barcode" placeholder="Barcode / GTIN"><textarea name="details" rows="3" placeholder="Facts you know: size, materials, features"></textarea><input name="files" type="file" accept="image/*" multiple><button class="p">Save product</button></form></div>
+<div class="box" style="margin-top:16px"><h2>Bulk upload</h2><form id="bf"><label>Language</label><select name="language"><option value="en">English</option><option value="af">Afrikaans</option></select><label>Spreadsheet (CSV or Excel)</label><input name="sheet" type="file" accept=".csv,.xlsx" required><label>Photos ZIP (named by SKU)</label><input name="images" type="file" accept=".zip"><button class="p">Process all</button></form><div id="bp"></div><button id="ea" style="margin-top:8px">Export all approved</button></div>
+<div class="box" style="margin-top:16px"><h2>Your products</h2><div id="list"></div></div></aside>
+<section class="box" id="detail"><p>Add a product with photos, or pick one from the list.</p></section></main>
+<div id="msg" role="status"></div>
+<script>
+const $=s=>document.querySelector(s);let T=localStorage.mf||"",cur=null;
+const say=m=>{const e=$("#msg");e.textContent=m;e.style.display="block";clearTimeout(say.t);say.t=setTimeout(()=>e.style.display="none",6000)};
+async function api(u,o={}){o.headers={...(o.headers||{}),Authorization:"Bearer "+T};if(o.body&&!(o.body instanceof FormData)){o.headers["Content-Type"]="application/json";o.body=JSON.stringify(o.body)}
+ const r=await fetch(u,o);if(!r.ok){const j=await r.json().catch(()=>({}));if(r.status==401)logout();throw new Error(j.detail||"Request failed")}return r}
+async function auth(p){try{const r=await fetch("/api/"+p,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:$("#em").value,password:$("#pw").value})});const j=await r.json();if(!r.ok)throw new Error(j.detail);T=localStorage.mf=j.token;boot()}catch(e){say(e.message)}}
+$("#li").onclick=()=>auth("login");$("#rg").onclick=()=>auth("register");
+function logout(){T=localStorage.mf="";$("#auth").hidden=false;$("#app").hidden=true;$("#out").hidden=true;$("#who").textContent=""}$("#out").onclick=logout;
+let ME={};
+const zar=c=>"R"+(c/100).toFixed(2);
+$("#bl").onclick=async()=>{const b=await(await api("/api/billing")).json();const d=$("#detail");d.innerHTML=`<h2>Billing</h2><p>Current plan: <b>${b.plan}</b>${b.until&&b.plan!="starter"?" until "+b.until.slice(0,10):""}. Plans last 30 days; buy again to renew.</p><div id="pl"></div>`+(b.enabled?"":"<p class=no>Payments are not set up yet.</p>");
+ b.plans.filter(p=>p.price_cents>0).forEach(p=>{const r=document.createElement("div");r.className="row";r.innerHTML=`<b>${p.name}</b> ${zar(p.price_cents)} · ${p.monthly_credits} credits · up to ${p.max_products} products <button class="p">Buy</button>`;r.querySelector("button").disabled=!b.enabled;r.querySelector("button").onclick=()=>pay({plan:p.name});$("#pl").append(r)});
+ if(b.pack){const r=document.createElement("div");r.className="row";r.innerHTML=`<b>Credit pack</b> ${zar(b.pack.price_cents)} · ${b.pack.credits} credits <button class="p">Buy</button>`;r.querySelector("button").disabled=!b.enabled;r.querySelector("button").onclick=()=>pay({pack:true});$("#pl").append(r)}
+ if(!$("#pl").children.length)$("#pl").innerHTML="<p>No plans are for sale yet. The admin sets prices in Admin.</p>";teamView()};
+async function teamView(){const t=await(await api("/api/team")).json();$("#detail").insertAdjacentHTML("beforeend","<h3>Team</h3><div id=tm></div>");const w=$("#tm");w.innerHTML=`<p>${t.members.length+1} of ${t.seats} seats used. Owner: <span id=ow></span></p>`;$("#ow").textContent=t.owner;
+ t.members.forEach(m=>{const r=document.createElement("div");r.className="row";r.innerHTML="<span></span> <button>Remove</button>";r.firstChild.textContent=m.email;r.querySelector("button").hidden=!t.can_manage;r.querySelector("button").onclick=async()=>{await api("/api/team/"+m.id,{method:"DELETE"});$("#bl").click()};w.append(r)});
+ if(t.can_manage){w.insertAdjacentHTML("beforeend",'<div class=row><input id=ie placeholder="teammate@email" style="max-width:260px"><button id=ib>Invite</button></div>');$("#ib").onclick=async()=>{try{await api("/api/team/invite",{method:"POST",body:{email:$("#ie").value}});say("Invite sent.");$("#bl").click()}catch(e){say(e.message)}}}}
+async function pay(o){try{location=(await(await api("/api/billing/checkout",{method:"POST",body:o})).json()).url}catch(e){say(e.message)}}
+if(new URLSearchParams(location.search).get("paid")=="1"){history.replaceState(0,"","/");setTimeout(()=>{say("Payment received. Your credits arrive in a few seconds.");boot()},800)}
+$("#fp").onclick=async()=>{const e=$("#em").value||prompt("Your email");if(!e)return;await fetch("/api/forgot",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:e})});say("If that email exists, a reset link was sent.")};
+const rt=new URLSearchParams(location.search).get("reset");
+if(rt){const pw=prompt("Choose a new password (8+ characters)");if(pw)fetch("/api/reset",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token:rt,password:pw})}).then(r=>r.json()).then(j=>{say(j.detail||"Password changed. Log in.");history.replaceState(0,"","/")})}
+$("#bf").onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;const f=new FormData(e.target);f.append("marketplace",mk());f.append("recipes","main,lifestyle");try{const j=await(await api("/api/bulk",{method:"POST",body:f})).json();poll(j.job)}catch(x){say(x.message);b.disabled=false}};
+async function poll(id){const j=await(await api("/api/jobs/"+id)).json();$("#bp").innerHTML=`<progress max="${j.total}" value="${j.done}" style="width:100%"></progress> ${j.done}/${j.total} ${j.status} <button id="cj">Cancel</button><pre style="white-space:pre-wrap;color:var(--bad)"></pre>`;$("#bp pre").textContent=j.error||"";$("#cj").onclick=()=>api("/api/jobs/"+id+"/cancel",{method:"POST"});list();if(j.status=="running"||j.status=="queued")setTimeout(()=>poll(id),2500);else{boot();$("#bf button.p").disabled=false}}
+const mk=()=>($("#mk")||{value:"takealot"}).value;
+$("#ea").onclick=()=>dl("/api/export?marketplace="+mk(),"export.zip");
+async function dl(u,n){try{const b=await(await api(u)).blob();const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=n;a.click()}catch(e){say(e.message)}}
+$("#adm").onclick=async()=>{const a=await(await api("/api/admin")).json();const d=$("#detail");d.innerHTML="<h2>Admin</h2><h3>Settings</h3><div id=as></div><button id=sa class=p>Save settings</button><h3>API keys</h3><div id=ak></div><button id=sk class=p>Save keys</button><h3>Plans</h3><div id=ap2></div><h3>Users</h3><div id=au></div><h3>Recent jobs</h3><pre id=aj></pre><h3>Recent AI usage</h3><pre id=ag></pre>";
+ for(const k in a.settings){$("#as").insertAdjacentHTML("beforeend",`<label>${k}</label><input data-k="${k}">`);$(`[data-k=${k}]`).value=a.settings[k]}
+ const ks=await(await api("/api/admin/keys")).json();$("#ak").innerHTML=Object.keys(ks).map(k=>`<div class=row><label style="min-width:11em">${k}</label><input type=password data-key="${k}" size=40 placeholder="${ks[k]?"set (leave blank to keep)":"not set"}"></div>`).join("");
+ $("#sk").onclick=async()=>{const o={};document.querySelectorAll("[data-key]").forEach(i=>o[i.dataset.key]=i.value);await api("/api/admin/keys",{method:"PUT",body:o});say("Keys saved.");$("#adm").click()};
+ $("#sa").onclick=async()=>{const o={};document.querySelectorAll("[data-k]").forEach(i=>o[i.dataset.k]=i.value);await api("/api/admin/settings",{method:"PUT",body:o});say("Settings saved. API keys stay in the server .env file.")};
+ a.plans.forEach(p=>{const r=document.createElement("div");r.className="row";r.innerHTML=`<b>${p.name}</b> price (cents) <input size=6 value="${p.price_cents}"> credits/month <input size=6 value="${p.monthly_credits}"> max products <input size=6 value="${p.max_products}"> seats <input size=4 value="${p.seats}"> <button>Save</button>`;r.querySelector("button").onclick=async()=>{const i=r.querySelectorAll("input");await api("/api/admin/plans/"+p.name,{method:"PUT",body:{price_cents:+i[0].value,monthly_credits:+i[1].value,max_products:+i[2].value,seats:+i[3].value}});say("Plan saved.")};$("#ap2").append(r)});
+ a.users.forEach(x=>{const r=document.createElement("div");r.className="row";r.innerHTML=`<span></span> ${x.credits} credits, ${x.products} products <select>${a.plans.map(p=>`<option ${p.name==x.plan?"selected":""}>${p.name}</option>`)}</select><input size=5 placeholder="+credits"><button>Apply</button>`;r.firstChild.textContent=x.email;r.querySelector("button").onclick=async()=>{await api("/api/admin/users/"+x.id,{method:"PUT",body:{plan:r.querySelector("select").value,add_credits:+r.querySelector("input").value||0}});say("Updated.")};$("#au").append(r)});
+ $("#aj").textContent=a.jobs.map(j=>`#${j.id} user ${j.user_id} ${j.status} ${j.done}/${j.total} ${j.error||""}`).join("\n")||"none";$("#ag").textContent=a.usage.map(x=>`${x.at} user ${x.user_id} ${x.op} ${x.provider} ${x.cost}`).join("\n")||"none"};
+async function boot(){if(!T)return;try{const m=ME=await(await api("/api/me")).json();$("#adm").hidden=!m.admin;$("#bl").hidden=false;$("#who").textContent=m.email+" · "+m.credits+" credits";$("#auth").hidden=true;$("#app").hidden=false;$("#out").hidden=false;list()}catch(e){}}
+async function list(){const l=await(await api("/api/products")).json();$("#list").innerHTML=l.length?"":"<p>No products yet.</p>";l.forEach(p=>{const d=document.createElement("div");d.className="item";d.innerHTML=`<span></span><span class="tag ${p.status}">${p.status}</span>`;d.firstChild.textContent=p.name;d.onclick=()=>open(p.id);$("#list").append(d)})}
+$("#nf").onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;try{const p=await(await api("/api/products",{method:"POST",body:new FormData(e.target)})).json();e.target.reset();list();show(p)}catch(x){say(x.message)}b.disabled=false};
+async function open(id){show(await(await api("/api/products/"+id)).json())}
+const RE=["main","lifestyle","angle","label","back"],LAB={main:"Main (white)",lifestyle:"Lifestyle",angle:"45° angle",label:"Label close-up",back:"Back / side"};
+function show(p){cur=p;const L=p.listing||{};const d=$("#detail");d.innerHTML=`<h2></h2><div class="imgs" id="ims"></div>
+<div class="row"><b>Images:</b>${RE.map(r=>`<button data-r="${r}">${LAB[r]}</button>`).join("")}</div><hr>
+<div class="row"><select id="mk">${ME.markets.map(m=>`<option>${m}</option>`)}</select><select id="pv">${ME.image_providers.map(m=>`<option>${m}</option>`)}</select><select id="lg"><option value="en">English</option><option value="af">Afrikaans</option></select><select id="st"><option>professional</option><option value="sales-focused">sales-focused</option><option value="concise and informative">concise</option></select><button class="p" id="gen">Write listing</button></div>
+<details><summary>Add a supplier page or PDF as a source</summary><input id="su" placeholder="https://supplier.co.za/product"><input id="sf" type="file" accept="application/pdf"><button id="sb">Use as source</button></details><label>Title</label><input id="t"><label>Subtitle</label><input id="s"><label>Description</label><textarea id="d" rows="8"></textarea>
+<div class="row"><button id="sv">Save edits</button><button id="va">Check listing</button><button id="ap">Approve</button><button id="ex">Export</button></div><div id="ck"></div><div id="at"></div>`;
+ d.querySelector("h2").textContent=p.name;$("#t").value=L.title||"";$("#s").value=L.subtitle||"";$("#d").value=L.description||"";
+ p.assets.forEach(a=>{const f=document.createElement("figure"),v=a.verdict;f.innerHTML=`<img src="/api/assets/${a.id}?t=${encodeURIComponent(T)}" alt=""><figcaption></figcaption>`;
+  const c=f.querySelector("figcaption");c.textContent=(a.recipe||"original")+(v?(v.matches===true?" ✓ matches":v.matches===false?(v.accepted?" accepted":" ⚠ differs: "+(v.differences||[]).join("; ")):" check failed"):"");
+  if(a.kind=="generated"){const mb=(t,u,o)=>{const b=document.createElement("button");b.textContent=t;b.style.cssText="font-size:11px;padding:2px 6px;margin:3px 3px 0 0";b.onclick=()=>run(b,u,o||{method:"POST"});f.append(b)};
+   mb("Remove bg","/api/assets/"+a.id+"/remove-bg");mb("Check","/api/assets/"+a.id+"/verify");if(v&&v.matches===false&&!v.accepted)mb("Accept","/api/assets/"+a.id+"/accept");
+   mb("Crop square","/api/assets/"+a.id+"/edit",{method:"POST",body:{crop:[0,0,1e5,1e5],size:1200}})}
+  $("#ims").append(f)});
+ if(p.attrs.length)$("#at").innerHTML="<h3>Facts</h3>"+p.attrs.map(a=>`<div>${esc(a.key)}: ${a.value?esc(a.value):"<i>missing, please confirm</i>"} <span class="tag">${a.provenance}</span></div>`).join("")+(L.warnings&&L.warnings.length?"<h3>Check these</h3><ul>"+L.warnings.map(w=>"<li>"+esc(w)+"</li>").join("")+"</ul>":"");
+ d.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>run(b,"/api/products/"+p.id+"/images/"+b.dataset.r+"?provider="+$("#pv").value));
+ $("#sb").onclick=e=>{const f=new FormData();f.append("url",$("#su").value);if($("#sf").files[0])f.append("file",$("#sf").files[0]);run(e.target,"/api/products/"+p.id+"/source",{method:"POST",body:f})};
+ if(p.has_source)$("#sb").parentElement.querySelector("summary").textContent="Source added (replace it here)";
+ $("#gen").onclick=e=>run(e.target,"/api/products/"+p.id+"/listing/generate?language="+$("#lg").value+"&marketplace="+mk()+"&style="+encodeURIComponent($("#st").value));
+ $("#sv").onclick=e=>run(e.target,"/api/products/"+p.id+"/listing",{method:"PUT",body:{...L,title:$("#t").value,subtitle:$("#s").value,description:$("#d").value}});
+ $("#va").onclick=async()=>{const r=await(await api("/api/products/"+p.id+"/validate?marketplace="+mk())).json();$("#ck").innerHTML=`<h3>Readiness ${r.score}%</h3>`+r.checks.map(c=>`<div class="${c.ok?"ok":"no"}">${c.ok?"✓":"✗"} ${c.check}: ${esc(c.msg)}</div>`).join("")};
+ $("#ap").onclick=e=>run(e.target,"/api/products/"+p.id+"/approve?marketplace="+mk());
+ $("#ex").onclick=async()=>{try{dl("/api/products/"+p.id+"/export?marketplace="+mk(),"product_"+p.id+".zip")}catch(e){say(e.message)}}}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+async function run(b,u,o={method:"POST"}){b.disabled=true;say("Working… this can take up to a minute.");try{const p=await(await api(u,o)).json();show(p);list();boot();say("Done.")}catch(e){say(e.message);b.disabled=false}}
+boot();
+</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{})</script></body></html>
