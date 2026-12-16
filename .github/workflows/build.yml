@@ -20,6 +20,9 @@ jobs:
             mv deploy.sh deploy/
             mv package.json capacitor.config.json mobile/
           fi
+              - name: Install the real app page
+        shell: bash
+        run: '[ -f mf-index.html ] && mv -f mf-index.html app/static/index.html || true'
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install -r requirements-desktop.txt
